@@ -15,8 +15,8 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $freeRdpDir = Join-Path $repoRoot "third_party/FreeRDP"
 $patchPath = Join-Path $repoRoot "patches/freerdp/pocketrdp-3.33.patch"
 $expectedBase = "65bcca1913a28cbdd7eb913599f692bd2b707991"
-$expectedIntegratedCommit = "afeea4c3e64795e59db43396a0fdde2185b7bbde"
-$expectedPatchSha256 = "0adde5afe13d7dccbb9c8a46b08212b257623c1677c8b212b420456b23085617"
+$expectedIntegratedCommit = "532625d5b611e6d8af8348e53f2a586f3b194385"
+$expectedPatchSha256 = "758a28c2a3135bfce3366667e2afe04e4f51c225a89b9ea4b01ccd53debfbda9"
 
 if (-not (Test-Path -LiteralPath (Join-Path $freeRdpDir ".git"))) {
     throw "FreeRDP submodule is not initialized. Run: git submodule update --init third_party/FreeRDP"

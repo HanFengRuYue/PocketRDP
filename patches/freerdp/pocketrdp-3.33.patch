@@ -1889,7 +1889,7 @@ index 1123f8515..af6700562 100644
  
  find_library(log-lib log)
 diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
-index 1c4f0dcac..bac0d20a7 100644
+index 1c4f0dcac..31a559105 100644
 --- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
 +++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
 @@ -25,14 +25,22 @@
@@ -2315,8 +2315,8 @@ index 1c4f0dcac..bac0d20a7 100644
  
 -	switch (formatId)
 +	JNIEnv* env = nullptr;
-+	const UINT32 plainFormatId = ClipboardRegisterFormat(afc->clipboard, "text/plain");
-+	char* data = (char*)ClipboardGetData(afc->clipboard, plainFormatId, &size);
++	const UINT32 utf8FormatId = ClipboardRegisterFormat(afc->clipboard, ANDROID_CLIPBOARD_MIME_UTF8);
++	char* data = (char*)ClipboardGetData(afc->clipboard, utf8FormatId, &size);
 +	if (data)
  	{
 -		case CF_TEXT:
@@ -2435,6 +2435,20 @@ index 1c4f0dcac..bac0d20a7 100644
 +	afc->clipboard = nullptr;
  	return TRUE;
  }
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.h b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.h
+index 8404d9a74..fb2e08ff7 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.h
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.h
+@@ -25,6 +25,9 @@
+ 
+ #include "android_freerdp.h"
+ 
++/* WinPR's bare text/plain uses ASCII escapes on Android. JNI exchanges standard UTF-8. */
++#define ANDROID_CLIPBOARD_MIME_UTF8 "text/plain;charset=utf-8"
++
+ FREERDP_LOCAL UINT android_cliprdr_send_client_format_list(CliprdrClientContext* cliprdr);
+ 
+ FREERDP_LOCAL BOOL android_cliprdr_init(androidContext* afc, CliprdrClientContext* cliprdr);
 diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_disp.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_disp.c
 index c76f8e585..0031382cc 100644
 --- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_disp.c
@@ -2496,7 +2510,7 @@ index c58d36338..db7b64b82 100644
                                                      UINT32 height);
  
 diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
-index a0a242f3b..b146988af 100644
+index a0a242f3b..915bf7a50 100644
 --- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
 +++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
 @@ -23,107 +23,269 @@
@@ -3174,7 +3188,7 @@ index a0a242f3b..b146988af 100644
 -	event->type = EVENT_TYPE_CLIPBOARD;
 -	event->mimeType = mimeType ? _strdup(mimeType) : nullptr;
 +	const BOOL isText =
-+	    strcmp(mimeType, "text/plain") == 0 || strcmp(mimeType, "text/plain;charset=utf-8") == 0;
++	    strcmp(mimeType, "text/plain") == 0 || strcmp(mimeType, ANDROID_CLIPBOARD_MIME_UTF8) == 0;
 +	if ((data_length > 0 && !data) || data_length > ANDROID_CLIPBOARD_MAX_BYTES ||
 +	    (isText && data_length == ANDROID_CLIPBOARD_MAX_BYTES))
 +		return FALSE;
@@ -3493,7 +3507,7 @@ index bc3e91068..b805bea66 100644
  FREERDP_LOCAL BOOL android_event_queue_init(freerdp* inst);
  FREERDP_LOCAL void android_event_queue_uninit(freerdp* inst);
 diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c
-index 7856cf9cc..f59c64542 100644
+index 7856cf9cc..035fc2cd6 100644
 --- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c
 +++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c
 @@ -21,19 +21,21 @@
@@ -5114,7 +5128,7 @@ index 7856cf9cc..f59c64542 100644
  		return JNI_FALSE;
  	}
  	return JNI_TRUE;
-@@ -1248,75 +1578,104 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1clipboard_1data(
+@@ -1248,75 +1578,105 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1clipboard_1data(
  {
  	WINPR_UNUSED(cls);
  	freerdp* inst = (freerdp*)instance;
@@ -5139,7 +5153,8 @@ index 7856cf9cc..f59c64542 100644
  
 -	if (data)
 -		(*env)->ReleaseStringUTFChars(env, jdata, data);
-+	const jboolean ret = android_push_clipboard_event(inst, data, dataLength, "text/plain");
++	const jboolean ret =
++	    android_push_clipboard_event(inst, data, dataLength, ANDROID_CLIPBOARD_MIME_UTF8);
 +	if (ret == JNI_TRUE)
 +		WLog_DBG(TAG, "clipboard event queued (%" PRIuz " bytes)", dataLength);
 +	free(data);
@@ -5260,7 +5275,7 @@ index 7856cf9cc..f59c64542 100644
  	H264_CONTEXT* ctx = h264_context_new(FALSE);
  	if (!ctx)
  		return JNI_FALSE;
-@@ -1324,38 +1683,16 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1has_1h264(JNIEnv* env,
+@@ -1324,38 +1684,16 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1has_1h264(JNIEnv* env,
  	return JNI_TRUE;
  }
  
@@ -5302,7 +5317,7 @@ index 7856cf9cc..f59c64542 100644
  	JNIEnv* env;
  	setlocale(LC_ALL, "");
  	WLog_DBG(TAG, "Setting up JNI environment...");
-@@ -1384,21 +1721,39 @@ jint JNI_OnLoad(JavaVM* vm, void* reserved)
+@@ -1384,21 +1722,39 @@ jint JNI_OnLoad(JavaVM* vm, void* reserved)
  
  	/* create global reference for class */
  	gJavaActivityClass = (*env)->NewGlobalRef(env, activityClass);
@@ -5351,7 +5366,7 @@ index 7856cf9cc..f59c64542 100644
  	JNIEnv* env;
  	WLog_DBG(TAG, "Tearing down JNI environment...");
  
-@@ -1408,6 +1763,9 @@ void JNICALL JNI_OnUnload(JavaVM* vm, void* reserved)
+@@ -1408,6 +1764,9 @@ void JNICALL JNI_OnUnload(JavaVM* vm, void* reserved)
  		return;
  	}
  
@@ -17960,6 +17975,44 @@ index 387ddc74a..d48282964 100644
  fail:
  	LeaveCriticalSection(&context->mux);
  	return rc;
+diff --git a/winpr/libwinpr/clipboard/test/TestClipboardFormats.c b/winpr/libwinpr/clipboard/test/TestClipboardFormats.c
+index 8b117036f..2eda2887e 100644
+--- a/winpr/libwinpr/clipboard/test/TestClipboardFormats.c
++++ b/winpr/libwinpr/clipboard/test/TestClipboardFormats.c
+@@ -219,14 +219,23 @@ static BOOL test_text_conversion(void)
+ 	{
+ 		UINT32 srcFormat;
+ 		UINT32 dstFormat;
+-		const char* src;
++		const void* src;
+ 		size_t srcLen;
+-		const char* expect;
++		const void* expect;
+ 		size_t expectLen;
+ 	} test_case_t;
+ 
++	const UINT32 utf8Id = ClipboardRegisterFormat(clipboard, "text/plain;charset=utf-8");
++	const char androidText[] = "中文😀\n\\u4E2D";
++	/* CF_UNICODETEXT is UTF-16LE, including the surrogate pair, CRLF and final wide NUL. */
++	const BYTE windowsText[] = { 0x2d, 0x4e, 0x87, 0x65, 0x3d, 0xd8, 0x00, 0xde, '\r', 0, '\n', 0,
++	                             '\\', 0, 'u', 0, '4', 0, 'E', 0, '2', 0, 'D', 0, 0, 0 };
++
+ 	/* text/plain is UTF-8 on Windows, and ASCII with \u escapes for other characters elsewhere */
+ 	const test_case_t tests[] = {
++		{ utf8Id, CF_UNICODETEXT, androidText, sizeof(androidText), windowsText, sizeof(windowsText) },
++		{ CF_UNICODETEXT, utf8Id, windowsText, sizeof(windowsText), androidText, sizeof(androidText) },
++		{ CF_UNICODETEXT, utf8Id, "\0\0", 2, "", 1 },
+ #if defined(_WIN32)
+ 		{ ClipboardRegisterFormat(clipboard, "text/plain"),
+ 		  ClipboardRegisterFormat(clipboard, "text/plain;charset=utf-8"), "a\nb\ncሴ՞", 10,
+@@ -282,7 +291,6 @@ static BOOL test_text_conversion(void)
+ 	{
+ 		const test_case_t* cur = &tests[x];
+ 
+-		/* local text/plain is set without a terminator */
+ 		if (!test_ClipboardSetData(clipboard, cur->srcFormat, cur->src, cur->srcLen))
+ 			goto fail;
+ 
 diff --git a/winpr/libwinpr/crt/unicode_android.c b/winpr/libwinpr/crt/unicode_android.c
 index 1ce123020..f946d5d6e 100644
 --- a/winpr/libwinpr/crt/unicode_android.c

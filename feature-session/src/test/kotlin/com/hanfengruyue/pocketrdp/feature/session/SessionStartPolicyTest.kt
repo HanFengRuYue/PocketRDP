@@ -127,8 +127,8 @@ class SessionStartPolicyTest {
     }
 
     @Test
-    fun windowsClipboardLineEndingsAreNormalizedWithoutDoublingCarriageReturns() {
-        assertEquals("a\r\nb\r\nc\r\nd", toWindowsClipboardText("a\r\nb\nc\rd"))
+    fun windowsClipboardPastePreservesUnicodeAndLiteralEscapesWhenNormalizingLineEndings() {
+        assertEquals("中文\r\n😀\r\n\\u4E2D\r\n末", toWindowsClipboardText("中文\r\n😀\n\\u4E2D\r末"))
     }
 
     @Test

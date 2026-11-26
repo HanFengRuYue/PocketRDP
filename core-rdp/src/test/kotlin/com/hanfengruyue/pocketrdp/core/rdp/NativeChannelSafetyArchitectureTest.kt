@@ -67,6 +67,20 @@ class NativeChannelSafetyArchitectureTest {
         )
     }
 
+    @Test
+    fun androidClipboardExchangesExplicitUtf8InBothDirections() {
+        val format = "ANDROID_CLIPBOARD_MIME_UTF8"
+        val header = source(NATIVE_ROOT.resolve("android_cliprdr.h"))
+        val receive = source(NATIVE_ROOT.resolve("android_cliprdr.c"))
+        val send = source(NATIVE_ROOT.resolve("android_freerdp.c"))
+        val event = source(NATIVE_ROOT.resolve("android_event.c"))
+
+        assertTrue(header.contains("#define $format \"text/plain;charset=utf-8\""))
+        assertTrue(receive.contains("ClipboardRegisterFormat(afc->clipboard, $format)"))
+        assertTrue(send.contains("android_push_clipboard_event(inst, data, dataLength, $format)"))
+        assertTrue("Queued UTF-8 text needs a trailing NUL.", event.contains("strcmp(mimeType, $format) == 0"))
+    }
+
     private fun source(path: Path): String = Files.readString(projectRoot().resolve(path))
 
     private fun between(source: String, start: String, end: String): String {
